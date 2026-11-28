@@ -6,7 +6,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
-from app.routers import profiler
+from app.routers import profiler, risk
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -32,6 +32,10 @@ app.add_middleware(
 
 app.include_router(
     profiler.router
+)
+
+app.include_router(
+    risk.router
 )
 
 @app.get("/health", tags=["System"])
