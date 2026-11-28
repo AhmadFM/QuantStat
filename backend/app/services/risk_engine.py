@@ -37,15 +37,19 @@ def calculate_risk_and_monte_carlo(
     tail_losses = returns[returns <= hist_var_pct]
     cvar_pct = float(np.mean(tail_losses)) if len(tail_losses) > 0 else hist_var_pct
 
-    # Konversi ke nilai kerugian absolut (positif = potensi rugi)
+    # Konversi ke nilai kerugian absolut (0 jika kuantil bernilai positif / untung)
+    hist_loss_pct = max(0.0, -hist_var_pct)
+    param_loss_pct = max(0.0, -param_var_pct)
+    cvar_loss_pct = max(0.0, -cvar_pct)
+
     var_metrics = VaRMetrics(
         confidence_level=req.confidence_level,
-        historical_var_pct=round(abs(hist_var_pct), 6),
-        historical_var_amount=round(abs(hist_var_pct) * req.investment_amount, 2),
-        parametric_var_pct=round(abs(param_var_pct), 6),
-        parametric_var_amount=round(abs(param_var_pct) * req.investment_amount, 2),
-        cvar_pct=round(abs(cvar_pct), 6),
-        cvar_amount=round(abs(cvar_pct) * req.investment_amount, 2),
+        historical_var_pct=round(hist_loss_pct, 6),
+        historical_var_amount=round(hist_loss_pct * req.investment_amount, 2),
+        parametric_var_pct=round(param_loss_pct, 6),
+        parametric_var_amount=round(param_loss_pct * req.investment_amount, 2),
+        cvar_pct=round(cvar_loss_pct, 6),
+        cvar_amount=round(cvar_loss_pct * req.investment_amount, 2),
     )
 
     # 2. Simulasi Monte Carlo (Geometric Brownian Motion)

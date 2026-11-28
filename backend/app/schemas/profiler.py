@@ -36,12 +36,19 @@ class PricePoint(BaseModel):
     close: float
 
 
+class QQPoint(BaseModel):
+    theoretical_quantile: float
+    sample_quantile: float
+
+
 class ProfilerResponse(BaseModel):
     ticker: str
     period: str
     total_observations: int
+    last_close: float
     metrics: DescriptiveMetrics
     normality_test: NormalityTestResult
     histogram: List[HistogramBin]
     price_history: List[PricePoint]
+    qq_plot: List[QQPoint]
     disclaimer: str

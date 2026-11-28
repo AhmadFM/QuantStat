@@ -28,8 +28,12 @@ def test_profiler_endpoint_success(mock_data):
     assert response.status_code == 200
     body = response.json()
     assert body["ticker"] == "BBCA.JK"
+    assert "last_close" in body
     assert "metrics" in body
     assert "normality_test" in body
+    assert "qq_plot" in body
+    assert "price_history" in body
+    assert "disclaimer" in body
 
 
 def test_profiler_endpoint_invalid_ticker():

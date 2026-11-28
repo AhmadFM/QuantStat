@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 from fastapi import HTTPException
 
-from app.services.market_data import validate_ticker
+from app.services.market_data import _CACHE, get_historical_data, validate_ticker
 from app.services.math_engine import calculate_profiler
 from app.services.risk_engine import calculate_risk_and_monte_carlo
 from app.schemas.risk import RiskSimulationRequest
@@ -36,10 +36,30 @@ def test_calculate_profiler(sample_df):
 
     assert res.ticker == "BBCA.JK"
     assert res.total_observations == 100
+    assert res.last_close == pytest.approx(float(sample_df["Close"].iloc[-1]), rel=1e-2)
     assert res.metrics.daily_volatility > 0
     assert res.normality_test.test_name == "Shapiro-Wilk"
     assert len(res.histogram) == 20
     assert len(res.price_history) == 100
+    assert len(res.qq_plot) == 100
+    assert res.qq_plot[0].sample_quantile <= res.qq_plot[-1].sample_quantile
+
+
+def test_stale_cache_fallback(monkeypatch, sample_df):
+    _CACHE.clear()
+    _CACHE[("TEST.JK", "1y")] = (0.0, sample_df)  # Expired TTL (timestamp=0)
+
+    class _BrokenTicker:
+        def __init__(self, symbol):
+            pass
+
+        def history(self, **kwargs):
+            raise RuntimeError("Rate limited")
+
+    monkeypatch.setattr("app.services.market_data.yf.Ticker", _BrokenTicker)
+    df = get_historical_data("TEST.JK", period="1y")
+    assert len(df) == len(sample_df)
+    _CACHE.clear()
 
 
 def test_calculate_risk_and_monte_carlo(sample_df):

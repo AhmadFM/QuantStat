@@ -7,6 +7,7 @@ from app.schemas.profiler import (
     NormalityTestResult,
     HistogramBin,
     PricePoint,
+    QQPoint,
     ProfilerResponse,
 )
 
@@ -89,13 +90,28 @@ def calculate_profiler(ticker: str, period: str, df: pd.DataFrame) -> ProfilerRe
         for idx, row in sampled_df.iterrows()
     ]
 
+    # 5. Data QQ-Plot (kuantil normal teoritis vs kuantil return empiris, max 100 titik)
+    theoretical_q, sample_q = stats.probplot(returns, dist="norm", fit=False)
+    qq_step = max(1, len(theoretical_q) // 100)
+    qq_plot = [
+        QQPoint(
+            theoretical_quantile=round(float(t), 4),
+            sample_quantile=round(float(s), 6),
+        )
+        for t, s in zip(theoretical_q[::qq_step], sample_q[::qq_step])
+    ]
+
+    last_close = round(float(df["Close"].iloc[-1]), 2)
+
     return ProfilerResponse(
         ticker=ticker,
         period=period,
         total_observations=n,
+        last_close=last_close,
         metrics=metrics,
         normality_test=normality,
         histogram=histogram_data,
         price_history=price_history,
+        qq_plot=qq_plot,
         disclaimer="Analisis ini bersifat edukatif dan statistik historis, bukan rekomendasi investasi.",
     )
