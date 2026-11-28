@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/risk_model.dart';
 
@@ -71,6 +71,7 @@ class RiskView extends StatelessWidget {
                   runSpacing: 12,
                   children: [
                     _StatItem('Harga Awal', priceFmt.format(mc.lastClose)),
+                    _StatItem('Expected Akhir (Mean)', priceFmt.format(mc.expectedFinalPrice)),
                     _StatItem('Median Akhir (P50)', priceFmt.format(mc.medianFinalPrice)),
                     _StatItem('Worst Case (P5)', priceFmt.format(mc.worstCaseP5)),
                     _StatItem('Best Case (P95)', priceFmt.format(mc.bestCaseP95)),

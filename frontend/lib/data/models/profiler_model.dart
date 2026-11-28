@@ -3,20 +3,28 @@ class DescriptiveMetrics {
   final double annualizedReturn;
   final double dailyVolatility;
   final double annualizedVolatility;
+  final double sharpeRatio;
   final double skewness;
   final double kurtosis;
   final double minReturn;
   final double maxReturn;
+  final double q1Return;
+  final double medianReturn;
+  final double q3Return;
 
   DescriptiveMetrics({
     required this.meanDailyReturn,
     required this.annualizedReturn,
     required this.dailyVolatility,
     required this.annualizedVolatility,
+    required this.sharpeRatio,
     required this.skewness,
     required this.kurtosis,
     required this.minReturn,
     required this.maxReturn,
+    required this.q1Return,
+    required this.medianReturn,
+    required this.q3Return,
   });
 
   factory DescriptiveMetrics.fromJson(Map<String, dynamic> json) {
@@ -25,10 +33,14 @@ class DescriptiveMetrics {
       annualizedReturn: (json['annualized_return'] as num).toDouble(),
       dailyVolatility: (json['daily_volatility'] as num).toDouble(),
       annualizedVolatility: (json['annualized_volatility'] as num).toDouble(),
+      sharpeRatio: (json['sharpe_ratio'] as num).toDouble(),
       skewness: (json['skewness'] as num).toDouble(),
       kurtosis: (json['kurtosis'] as num).toDouble(),
       minReturn: (json['min_return'] as num).toDouble(),
       maxReturn: (json['max_return'] as num).toDouble(),
+      q1Return: (json['q1_return'] as num).toDouble(),
+      medianReturn: (json['median_return'] as num).toDouble(),
+      q3Return: (json['q3_return'] as num).toDouble(),
     );
   }
 }
@@ -60,24 +72,55 @@ class NormalityTestResult {
 }
 
 class HistogramBin {
-  final double binStart;
-  final double binEnd;
-  final int count;
-  final double density;
+  final double binCenter;
+  final int frequency;
+  final double normalPdf;
 
   HistogramBin({
-    required this.binStart,
-    required this.binEnd,
-    required this.count,
-    required this.density,
+    required this.binCenter,
+    required this.frequency,
+    required this.normalPdf,
   });
 
   factory HistogramBin.fromJson(Map<String, dynamic> json) {
     return HistogramBin(
-      binStart: (json['bin_start'] as num).toDouble(),
-      binEnd: (json['bin_end'] as num).toDouble(),
-      count: json['count'] as int,
-      density: (json['density'] as num).toDouble(),
+      binCenter: (json['bin_center'] as num).toDouble(),
+      frequency: (json['frequency'] as num).toInt(),
+      normalPdf: (json['normal_pdf'] as num).toDouble(),
+    );
+  }
+}
+
+class PricePoint {
+  final String date;
+  final double close;
+
+  PricePoint({
+    required this.date,
+    required this.close,
+  });
+
+  factory PricePoint.fromJson(Map<String, dynamic> json) {
+    return PricePoint(
+      date: json['date'] as String,
+      close: (json['close'] as num).toDouble(),
+    );
+  }
+}
+
+class QQPoint {
+  final double theoreticalQuantile;
+  final double sampleQuantile;
+
+  QQPoint({
+    required this.theoreticalQuantile,
+    required this.sampleQuantile,
+  });
+
+  factory QQPoint.fromJson(Map<String, dynamic> json) {
+    return QQPoint(
+      theoreticalQuantile: (json['theoretical_quantile'] as num).toDouble(),
+      sampleQuantile: (json['sample_quantile'] as num).toDouble(),
     );
   }
 }
@@ -90,6 +133,9 @@ class ProfilerResponse {
   final DescriptiveMetrics metrics;
   final NormalityTestResult normalityTest;
   final List<HistogramBin> histogram;
+  final List<PricePoint> priceHistory;
+  final List<QQPoint> qqPlot;
+  final String disclaimer;
 
   ProfilerResponse({
     required this.ticker,
@@ -99,19 +145,29 @@ class ProfilerResponse {
     required this.metrics,
     required this.normalityTest,
     required this.histogram,
+    required this.priceHistory,
+    required this.qqPlot,
+    required this.disclaimer,
   });
 
   factory ProfilerResponse.fromJson(Map<String, dynamic> json) {
     return ProfilerResponse(
       ticker: json['ticker'] as String,
       period: json['period'] as String,
-      totalObservations: json['total_observations'] as int,
+      totalObservations: (json['total_observations'] as num).toInt(),
       lastClose: (json['last_close'] as num).toDouble(),
       metrics: DescriptiveMetrics.fromJson(json['metrics']),
       normalityTest: NormalityTestResult.fromJson(json['normality_test']),
       histogram: (json['histogram'] as List)
           .map((e) => HistogramBin.fromJson(e))
           .toList(),
+      priceHistory: (json['price_history'] as List)
+          .map((e) => PricePoint.fromJson(e))
+          .toList(),
+      qqPlot: (json['qq_plot'] as List)
+          .map((e) => QQPoint.fromJson(e))
+          .toList(),
+      disclaimer: json['disclaimer'] as String,
     );
   }
 }

@@ -26,7 +26,13 @@ class DioClient {
       }
       final data = error.response?.data;
       if (data is Map<String, dynamic> && data.containsKey('detail')) {
-        return data['detail'].toString();
+        final detail = data['detail'];
+        if (detail is List && detail.isNotEmpty) {
+          return detail
+              .map((e) => e is Map && e['msg'] != null ? e['msg'].toString() : e.toString())
+              .join('; ');
+        }
+        return detail.toString();
       }
       return 'Server error (${error.response?.statusCode ?? 'unknown'})';
     }
