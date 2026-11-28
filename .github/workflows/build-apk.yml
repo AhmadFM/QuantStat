@@ -1,0 +1,111 @@
+name: QuantStat CI & Build APK
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional API_BASE_URL override (e.g. https://api.example.com/api/v1)'
+        required: false
+        default: ''
+
+jobs:
+  backend-checks:
+    name: Backend Test & Security (pytest + bandit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit & API tests (pytest)
+        run: pytest -v
+
+      - name: Run SAST security scan (bandit)
+        run: bandit -r app
+
+  frontend-checks:
+    name: Frontend Analyze & Test (Flutter)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Run static analysis (flutter analyze)
+        run: flutter analyze
+
+      - name: Run widget & contract tests (flutter test)
+        run: flutter test
+
+  build-apk:
+    name: Build Release APK
+    needs: [backend-checks, frontend-checks]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build obfuscated release APK
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            flutter build apk --release --obfuscate --split-debug-info=build/debug-info --dart-define=API_BASE_URL="$API_BASE_URL"
+          else
+            flutter build apk --release --obfuscate --split-debug-info=build/debug-info
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantstat-release-apk
+          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
