@@ -1,13 +1,18 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import logging
 from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("quantstat.config")
 
 
 class Settings(BaseSettings):
     APP_NAME: str = "QuantStat API"
     APP_ENV: str = "development"
-    DEBUG: bool = True
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://10.0.2.2:8000"
-    CACHE_TTL_SECONDS: int = 900  # 15 menit
+    API_SECRET_KEY: str = "dev-insecure-key-change-me"  # nosec B105
+    # Comma-separated list of allowed CORS origins; empty = no browser-origin allowed
+    ALLOWED_ORIGINS: str = ""
+    CACHE_TTL_SECONDS: int = 900         # 15 menit
     MAX_MONTE_CARLO_ITERATIONS: int = 2000
 
     model_config = SettingsConfigDict(
@@ -17,8 +22,22 @@ class Settings(BaseSettings):
     )
 
     @property
+    def is_production(self) -> bool:
+        return self.APP_ENV.lower() == "production"
+
+    @property
     def cors_origins(self) -> List[str]:
-        return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+    _DEV_FALLBACK_KEY = "dev-insecure-key-change-me"  # nosec B105
+
+    def validate_production_secrets(self) -> None:
+        """Raise at startup if production is running with the insecure dev default key."""
+        if self.is_production and self.API_SECRET_KEY == self._DEV_FALLBACK_KEY:
+            raise RuntimeError(
+                "API_SECRET_KEY must be explicitly set in production. "
+                "Do NOT use the default development key."
+            )
 
 
 settings = Settings()

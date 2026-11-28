@@ -1,0 +1,46 @@
+# QuantStat — Render Blueprint
+# Docs: https://render.com/docs/blueprint-spec
+#
+# ┌─ CARA SETUP PERTAMA KALI ──────────────────────────────────────────────────
+# │ 1. Push repo ini ke GitHub.
+# │ 2. Di Render Dashboard → "New" → "Blueprint" → pilih repo ini.
+# │ 3. Render akan membuat service quantstat-api secara otomatis.
+# │ 4. Setelah deploy selesai, buka Environment tab service → salin nilai
+# │    API_SECRET_KEY yang di-generate, lalu tambahkan ke:
+# │      • GitHub Repo → Settings → Secrets → "API_KEY" (untuk build APK/Web)
+# │ 5. Setelah GitHub Pages aktif, isi ALLOWED_ORIGINS dengan URL Pages-mu
+# │    (contoh: https://username.github.io) lalu trigger redeploy.
+# └────────────────────────────────────────────────────────────────────────────
+
+services:
+  - type: web
+    name: quantstat-api
+    env: python
+    region: singapore      # Ubah ke ohio/oregon jika target pengguna di luar Asia
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+
+      - key: APP_NAME
+        value: QuantStat API
+
+      # Auto-generate random secret — SALIN nilai ini ke GitHub Secret "API_KEY"
+      - key: API_SECRET_KEY
+        generateValue: true
+
+      # Isi dengan URL GitHub Pages setelah deploy web pertama, misal:
+      # https://username.github.io
+      # Kosongkan jika hanya melayani APK Android (tidak perlu CORS).
+      - key: ALLOWED_ORIGINS
+        value: ""
+
+      - key: CACHE_TTL_SECONDS
+        value: "900"
+
+      - key: MAX_MONTE_CARLO_ITERATIONS
+        value: "2000"

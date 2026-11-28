@@ -13,6 +13,8 @@ class DioClient {
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              // X-API-Key dikirim otomatis ke setiap request (injeksi lewat dart-define)
+              'X-API-Key': ApiConstants.apiKey,
             },
           ),
         );

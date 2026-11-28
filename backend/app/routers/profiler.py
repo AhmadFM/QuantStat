@@ -1,15 +1,20 @@
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.limiter import limiter
+from app.core.security import require_api_key
 from app.schemas.profiler import ProfilerResponse
 from app.services.market_data import get_historical_data, validate_ticker
 from app.services.math_engine import calculate_profiler
 
-router = APIRouter(prefix="/api/v1/profiler", tags=["Module 1: Statistical Profiler"])
+router = APIRouter(
+    prefix="/api/v1/profiler",
+    tags=["Module 1: Statistical Profiler"],
+    dependencies=[Depends(require_api_key)],  # Semua endpoint router ini butuh X-API-Key
+)
 
 
 @router.get("/{ticker}", response_model=ProfilerResponse)
-@limiter.limit("20/minute")
+@limiter.limit("30/minute")
 def get_stock_profile(
     request: Request,
     ticker: str,

@@ -1,71 +1,63 @@
-name: QuantStat CI & Build APK
+name: QuantStat CI/CD
 
 on:
   push:
-    branches: [main, master]
+    branches: [master, main]
   pull_request:
-    branches: [main, master]
+    branches: [master, main]
   workflow_dispatch:
-    inputs:
-      api_base_url:
-        description: 'Optional API_BASE_URL override (e.g. https://api.example.com/api/v1)'
-        required: false
-        default: ''
+
+# Izin default: hanya read.
+# Job deploy-web menimpa dengan pages:write & id-token:write secara lokal.
+permissions:
+  contents: read
 
 jobs:
+  # ── 1. Backend: pytest + bandit ──────────────────────────────────────────
   backend-checks:
-    name: Backend Test & Security (pytest + bandit)
+    name: Backend — pytest & bandit
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          python-version: '3.12'
+          cache: pip
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+        run: pip install -r requirements.txt
 
-      - name: Run unit & API tests (pytest)
+      - name: Run unit & API tests
         run: pytest -v
 
-      - name: Run SAST security scan (bandit)
+      - name: Run SAST security scan
         run: bandit -r app
 
+  # ── 2. Frontend: flutter analyze + flutter test ──────────────────────────
   frontend-checks:
-    name: Frontend Analyze & Test (Flutter)
+    name: Frontend — analyze & test
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
 
-      - name: Install Flutter dependencies
-        run: flutter pub get
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
 
-      - name: Run static analysis (flutter analyze)
-        run: flutter analyze
-
-      - name: Run widget & contract tests (flutter test)
-        run: flutter test
-
+  # ── 3. Build Release APK ─────────────────────────────────────────────────
   build-apk:
     name: Build Release APK
     needs: [backend-checks, frontend-checks]
@@ -75,37 +67,86 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
 
-      - name: Install Flutter dependencies
-        run: flutter pub get
+      - run: flutter pub get
 
-      - name: Build obfuscated release APK
-        env:
-          API_BASE_URL: ${{ inputs.api_base_url }}
+      - name: Build obfuscated Release APK
         run: |
-          if [ -n "$API_BASE_URL" ]; then
-            flutter build apk --release --obfuscate --split-debug-info=build/debug-info --dart-define=API_BASE_URL="$API_BASE_URL"
-          else
-            flutter build apk --release --obfuscate --split-debug-info=build/debug-info
-          fi
+          flutter build apk --release \
+            --obfuscate \
+            --split-debug-info=build/debug-info \
+            --dart-define=API_BASE_URL="${{ vars.API_BASE_URL }}" \
+            --dart-define=API_KEY="${{ secrets.API_KEY }}"
 
-      - name: Upload APK Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: quantstat-release-apk
           path: frontend/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+
+  # ── 4. Build Flutter Web ──────────────────────────────────────────────────
+  build-web:
+    name: Build Flutter Web
+    needs: [backend-checks, frontend-checks]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Release Web
+        # --base-href: GitHub Pages project site berada di /<repo-name>/
+        # --web-renderer html: lebih ringan dari CanvasKit untuk tabel & chart teks
+        run: |
+          flutter build web --release \
+            --web-renderer html \
+            --base-href "/${{ github.event.repository.name }}/" \
+            --dart-define=API_BASE_URL="${{ vars.API_BASE_URL }}" \
+            --dart-define=API_KEY="${{ secrets.API_KEY }}"
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/build/web
+
+  # ── 5. Deploy ke GitHub Pages ─────────────────────────────────────────────
+  # Requires: Repo Settings → Pages → Source = "GitHub Actions"
+  deploy-web:
+    name: Deploy Web → GitHub Pages
+    needs: [build-web]
+    # Hanya deploy dari branch utama (bukan PR)
+    if: >
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # izin menulis ke GitHub Pages
+      id-token: write   # untuk OIDC token verification
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
