@@ -8,8 +8,8 @@ class DioClient {
       : dio = Dio(
           BaseOptions(
             baseUrl: ApiConstants.baseUrl,
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
+            connectTimeout: const Duration(seconds: 60),
+            receiveTimeout: const Duration(seconds: 60),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
@@ -24,7 +24,7 @@ class DioClient {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.connectionError) {
-        return 'Gagal terhubung ke server FastAPI. Pastikan uvicorn aktif di port 8000.';
+        return 'Gagal terhubung ke server API. Jika baru pertama kali diakses, server Render mungkin sedang bangun (cold start ±30-50 detik); silakan coba lagi.';
       }
       final data = error.response?.data;
       if (data is Map<String, dynamic> && data.containsKey('detail')) {
