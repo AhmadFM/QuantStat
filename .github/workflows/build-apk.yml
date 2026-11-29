@@ -117,10 +117,8 @@ jobs:
 
       - name: Build Release Web
         # --base-href: GitHub Pages project site berada di /<repo-name>/
-        # --web-renderer html: lebih ringan dari CanvasKit untuk tabel & chart teks
         run: |
           flutter build web --release \
-            --web-renderer html \
             --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=API_BASE_URL="${{ vars.API_BASE_URL }}" \
             --dart-define=API_KEY="${{ secrets.API_KEY }}"
