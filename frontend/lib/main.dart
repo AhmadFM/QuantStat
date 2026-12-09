@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'presentation/screens/dashboard_screen.dart';
+
+import 'core/constants/app_identity.dart';
+import 'presentation/screens/cover_screen.dart';
 
 void main() {
   runApp(const QuantStatApp());
@@ -11,13 +13,13 @@ class QuantStatApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'QuantStat',
+      title: AppIdentity.appName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorSchemeSeed: Colors.indigo,
         useMaterial3: true,
       ),
-      home: const DashboardScreen(),
+      home: const CoverScreen(),
     );
   }
 }

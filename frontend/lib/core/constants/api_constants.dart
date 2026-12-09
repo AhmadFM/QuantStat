@@ -5,7 +5,6 @@ class ApiConstants {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   // Injected at build time via: flutter build --dart-define=API_KEY=...
-  // Default ke dev fallback key agar local development tidak butuh konfigurasi tambahan.
   static const String _envApiKey = String.fromEnvironment(
     'API_KEY',
     defaultValue: 'dev-insecure-key-change-me',
@@ -21,9 +20,20 @@ class ApiConstants {
     return 'http://127.0.0.1:8000/api/v1';
   }
 
-  /// API key yang dikirim sebagai header X-API-Key pada setiap request.
+  /// Root URL server (tanpa /api/v1) untuk probe /health saat warmup di CoverScreen.
+  static String get healthUrl {
+    final url = baseUrl;
+    if (url.endsWith('/api/v1')) {
+      return '${url.substring(0, url.length - 7)}/health';
+    }
+    return '$url/health';
+  }
+
   static String get apiKey => _envApiKey;
 
+  static const String banksEndpoint = '/banks';
+  static const String sectorOverviewEndpoint = '/banks/overview';
+  static String marketQuoteEndpoint(String ticker) => '/market/quote/$ticker';
   static String profilerEndpoint(String ticker) => '/profiler/$ticker';
   static const String riskSimulateEndpoint = '/risk/simulate';
 }

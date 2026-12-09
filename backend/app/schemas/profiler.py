@@ -1,5 +1,7 @@
-from pydantic import BaseModel
 from typing import List
+from pydantic import BaseModel
+
+from app.schemas.common import InsightItem
 
 
 class DescriptiveMetrics(BaseModel):
@@ -43,12 +45,20 @@ class QQPoint(BaseModel):
 
 class ProfilerResponse(BaseModel):
     ticker: str
+    short_name: str
+    company_name: str
+    category: str
+    is_benchmark: bool
     period: str
     total_observations: int
     last_close: float
+    risk_free_rate: float
+    data_as_of: str
+    generated_at: str
     metrics: DescriptiveMetrics
     normality_test: NormalityTestResult
     histogram: List[HistogramBin]
     price_history: List[PricePoint]
     qq_plot: List[QQPoint]
+    insights: List[InsightItem]
     disclaimer: str

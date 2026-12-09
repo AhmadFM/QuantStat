@@ -1,7 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../data/models/risk_model.dart';
+import 'insight_card.dart';
 
 class RiskView extends StatelessWidget {
   final RiskSimulationResponse data;
@@ -14,6 +16,7 @@ class RiskView extends StatelessWidget {
     final mc = data.monteCarlo;
     final moneyFmt = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
     final priceFmt = NumberFormat('#,##0.00', 'id_ID');
+    final prefix = data.isBenchmark ? '' : 'Rp ';
 
     final p5Spots = mc.percentileBands.map((b) => FlSpot(b.day.toDouble(), b.p5)).toList();
     final p50Spots = mc.percentileBands.map((b) => FlSpot(b.day.toDouble(), b.p50)).toList();
@@ -22,6 +25,32 @@ class RiskView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Header Identitas Bank & Stempel Waktu
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.shortName,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  '${data.companyName} • ${data.ticker} • ${data.category}',
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Modal: ${moneyFmt.format(data.investmentAmount)} • Data s.d. ${data.dataAsOf} • Diperbarui ${data.generatedAt}',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
         // Ringkasan VaR & CVaR
         Text(
           'Value at Risk (VaR) & CVaR — Confidence ${(v.confidenceLevel * 100).toStringAsFixed(0)}%',
@@ -52,7 +81,16 @@ class RiskView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+
+        // Interpretasi & Kesimpulan Risiko
+        if (data.insights.isNotEmpty) ...[
+          InsightCard(
+            headerTitle: 'Interpretasi & Kesimpulan Risiko',
+            insights: data.insights,
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // Ringkasan Proyeksi Monte Carlo
         Card(
@@ -70,11 +108,11 @@ class RiskView extends StatelessWidget {
                   spacing: 24,
                   runSpacing: 12,
                   children: [
-                    _StatItem('Harga Awal', priceFmt.format(mc.lastClose)),
-                    _StatItem('Expected Akhir (Mean)', priceFmt.format(mc.expectedFinalPrice)),
-                    _StatItem('Median Akhir (P50)', priceFmt.format(mc.medianFinalPrice)),
-                    _StatItem('Worst Case (P5)', priceFmt.format(mc.worstCaseP5)),
-                    _StatItem('Best Case (P95)', priceFmt.format(mc.bestCaseP95)),
+                    _StatItem('Harga Awal', '$prefix${priceFmt.format(mc.lastClose)}'),
+                    _StatItem('Expected Akhir (Mean)', '$prefix${priceFmt.format(mc.expectedFinalPrice)}'),
+                    _StatItem('Median Akhir (P50)', '$prefix${priceFmt.format(mc.medianFinalPrice)}'),
+                    _StatItem('Worst Case (P5)', '$prefix${priceFmt.format(mc.worstCaseP5)}'),
+                    _StatItem('Best Case (P95)', '$prefix${priceFmt.format(mc.bestCaseP95)}'),
                     _StatItem(
                       'Probabilitas Profit',
                       '${(mc.probabilityOfProfit * 100).toStringAsFixed(1)}%',
@@ -84,12 +122,12 @@ class RiskView extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // Legenda Grafik
-                Row(
+                const Row(
                   children: [
                     _LegendDot(color: Colors.green, label: 'P95 (Optimis)'),
-                    const SizedBox(width: 16),
+                    SizedBox(width: 16),
                     _LegendDot(color: Colors.blue, label: 'P50 (Median)'),
-                    const SizedBox(width: 16),
+                    SizedBox(width: 16),
                     _LegendDot(color: Colors.red, label: 'P5 (Pesimis)'),
                   ],
                 ),

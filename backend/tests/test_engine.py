@@ -1,12 +1,21 @@
+from datetime import datetime
+
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi import HTTPException
 
-from app.services.market_data import _CACHE, get_historical_data, validate_ticker
+from app.core.banks import validate_bank_ticker
+from app.schemas.risk import RiskSimulationRequest
+from app.services.market_data import (
+    WIB_TZ,
+    _CACHE,
+    get_historical_data,
+    get_idx_market_status,
+    validate_ticker,
+)
 from app.services.math_engine import calculate_profiler
 from app.services.risk_engine import calculate_risk_and_monte_carlo
-from app.schemas.risk import RiskSimulationRequest
 
 
 @pytest.fixture
@@ -31,10 +40,32 @@ def test_validate_ticker_invalid():
     assert exc.value.status_code == 400
 
 
+def test_validate_bank_ticker_whitelist():
+    assert validate_bank_ticker("bbca.jk") == "BBCA.JK"
+    assert validate_bank_ticker("ARTO.JK") == "ARTO.JK"
+    assert validate_bank_ticker("^JKLQ45") == "^JKLQ45"
+    with pytest.raises(HTTPException) as exc:
+        validate_bank_ticker("AAPL")
+    assert exc.value.status_code == 400
+
+
+def test_idx_market_status_wib():
+    # Senin 10:00 WIB -> OPEN Sesi 1
+    code, _ = get_idx_market_status(datetime(2026, 12, 7, 10, 0, tzinfo=WIB_TZ))
+    assert code == "OPEN"
+    # Senin 12:30 WIB -> BREAK
+    code, _ = get_idx_market_status(datetime(2026, 12, 7, 12, 30, tzinfo=WIB_TZ))
+    assert code == "BREAK"
+    # Sabtu 10:00 WIB -> CLOSED
+    code, _ = get_idx_market_status(datetime(2026, 12, 12, 10, 0, tzinfo=WIB_TZ))
+    assert code == "CLOSED"
+
+
 def test_calculate_profiler(sample_df):
     res = calculate_profiler("BBCA.JK", "1y", sample_df)
 
     assert res.ticker == "BBCA.JK"
+    assert res.short_name == "Bank BCA"
     assert res.total_observations == 100
     assert res.last_close == pytest.approx(float(sample_df["Close"].iloc[-1]), rel=1e-2)
     assert res.metrics.daily_volatility > 0
@@ -43,6 +74,7 @@ def test_calculate_profiler(sample_df):
     assert len(res.price_history) == 100
     assert len(res.qq_plot) == 100
     assert res.qq_plot[0].sample_quantile <= res.qq_plot[-1].sample_quantile
+    assert len(res.insights) == 4
 
 
 def test_stale_cache_fallback(monkeypatch, sample_df):
@@ -71,13 +103,13 @@ def test_calculate_risk_and_monte_carlo(sample_df):
         days_ahead=30,
         iterations=500,
     )
-    res = calculate_risk_and_monte_carlo("BBCA.JK", sample_df, req)
+    res1 = calculate_risk_and_monte_carlo("BBCA.JK", sample_df, req, seed=42)
+    res2 = calculate_risk_and_monte_carlo("BBCA.JK", sample_df, req, seed=42)
 
-    # CVaR (Expected Shortfall) secara matematis harus >= Historical VaR
-    assert res.var_metrics.cvar_pct >= res.var_metrics.historical_var_pct
-    assert res.var_metrics.cvar_amount >= res.var_metrics.historical_var_amount
-
-    # Cek struktur pita persentil Monte Carlo (hari 0 s.d. hari 30 = 31 titik)
-    assert len(res.monte_carlo.percentile_bands) == 31
-    assert 0.0 <= res.monte_carlo.probability_of_profit <= 1.0
-    assert res.monte_carlo.worst_case_p5 <= res.monte_carlo.median_final_price <= res.monte_carlo.best_case_p95
+    assert res1.var_metrics.cvar_pct >= res1.var_metrics.historical_var_pct
+    assert res1.var_metrics.cvar_amount >= res1.var_metrics.historical_var_amount
+    assert len(res1.monte_carlo.percentile_bands) == 31
+    assert 0.0 <= res1.monte_carlo.probability_of_profit <= 1.0
+    assert res1.monte_carlo.worst_case_p5 <= res1.monte_carlo.median_final_price <= res1.monte_carlo.best_case_p95
+    assert res1.monte_carlo.median_final_price == res2.monte_carlo.median_final_price
+    assert len(res1.insights) == 3

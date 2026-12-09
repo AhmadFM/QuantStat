@@ -20,12 +20,82 @@ def _mock_df() -> pd.DataFrame:
     return pd.DataFrame({"Close": closes, "Return": returns}, index=dates)
 
 
+def _mock_quote() -> dict:
+    return {
+        "ticker": "BBCA.JK",
+        "short_name": "Bank BCA",
+        "company_name": "PT Bank Central Asia Tbk",
+        "category": "Swasta Nasional",
+        "is_benchmark": False,
+        "last_price": 9850.0,
+        "previous_close": 9750.0,
+        "change": 100.0,
+        "change_pct": 0.010256,
+        "day_high": 9900.0,
+        "day_low": 9725.0,
+        "volume": 45000000,
+        "sparkline": [9750.0, 9800.0, 9825.0, 9850.0],
+        "quote_time_wib": "2026-12-09 11:00 WIB",
+        "fetched_at_wib": "2026-12-09 11:05 WIB",
+        "market_status": "OPEN",
+        "market_status_label": "Bursa BEI Buka (Sesi 1)",
+        "is_delayed": True,
+        "data_source": "Yahoo Finance (Near-Realtime, estimasi delay ±10–15 menit)",
+    }
+
+
 # ── Health (tidak butuh API key) ─────────────────────────────────────────────
 
 def test_health_check():
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+# ── Bank Catalog & Sector Overview ──────────────────────────────────────────
+
+def test_banks_catalog_endpoint():
+    response = client.get("/api/v1/banks", headers=VALID_HEADERS)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_banks"] == 29
+    assert body["total_benchmarks"] == 3
+    assert len(body["assets"]) == 32
+    assert any(a["ticker"] == "BBCA.JK" and a["short_name"] == "Bank BCA" for a in body["assets"])
+    assert any(a["ticker"] == "^JKII" and a["is_benchmark"] is True for a in body["assets"])
+
+
+def test_banks_catalog_requires_api_key():
+    response = client.get("/api/v1/banks")
+    assert response.status_code == 403
+
+
+@patch("app.routers.banks.get_sector_batch_data", return_value={"BBCA.JK": _mock_df(), "BBRI.JK": _mock_df()})
+def test_sector_overview_endpoint(mock_batch):
+    response = client.get("/api/v1/banks/overview?period=1y", headers=VALID_HEADERS)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_loaded"] == 2
+    assert body["period"] == "1y"
+    assert len(body["items"]) == 2
+    assert body["items"][0]["ticker"] in {"BBCA.JK", "BBRI.JK"}
+
+
+# ── Near-Realtime Market Quote ──────────────────────────────────────────────
+
+@patch("app.routers.market.get_live_quote", return_value=_mock_quote())
+def test_market_quote_endpoint(mock_quote):
+    response = client.get("/api/v1/market/quote/BBCA.JK", headers=VALID_HEADERS)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ticker"] == "BBCA.JK"
+    assert body["short_name"] == "Bank BCA"
+    assert body["last_price"] == 9850.0
+
+
+def test_market_quote_rejects_non_bank():
+    response = client.get("/api/v1/market/quote/AAPL", headers=VALID_HEADERS)
+    assert response.status_code == 400
 
 
 # ── Module 1: Statistical Profiler ──────────────────────────────────────────
@@ -36,16 +106,27 @@ def test_profiler_endpoint_success(mock_data):
     assert response.status_code == 200
     body = response.json()
     assert body["ticker"] == "BBCA.JK"
+    assert body["short_name"] == "Bank BCA"
+    assert body["company_name"] == "PT Bank Central Asia Tbk"
     assert "last_close" in body
     assert "metrics" in body
     assert "normality_test" in body
     assert "qq_plot" in body
     assert "price_history" in body
+    assert "insights" in body and len(body["insights"]) >= 3
+    assert "data_as_of" in body
+    assert "generated_at" in body
     assert "disclaimer" in body
 
 
 def test_profiler_endpoint_invalid_ticker():
     response = client.get("/api/v1/profiler/INVALID$$$", headers=VALID_HEADERS)
+    assert response.status_code == 400
+
+
+def test_profiler_endpoint_rejects_non_bank_ticker():
+    """Ticker non-bank seperti BTC-USD atau AAPL harus ditolak 400 oleh whitelist bank BEI."""
+    response = client.get("/api/v1/profiler/BTC-USD?period=1y", headers=VALID_HEADERS)
     assert response.status_code == 400
 
 
@@ -80,8 +161,16 @@ def test_risk_endpoint_success(mock_data):
     assert response.status_code == 200
     body = response.json()
     assert body["ticker"] == "BBCA.JK"
+    assert body["short_name"] == "Bank BCA"
     assert "var_metrics" in body
     assert "monte_carlo" in body
+    assert "insights" in body and len(body["insights"]) >= 2
+
+
+def test_risk_endpoint_rejects_non_bank_ticker():
+    payload = {"ticker": "AAPL", "period": "1y"}
+    response = client.post("/api/v1/risk/simulate", json=payload, headers=VALID_HEADERS)
+    assert response.status_code == 400
 
 
 def test_risk_endpoint_rejects_excessive_iterations():

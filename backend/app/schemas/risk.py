@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field
 from typing import List
+from pydantic import BaseModel, Field
+
+from app.schemas.common import InsightItem
 
 
 class RiskSimulationRequest(BaseModel):
@@ -42,8 +44,15 @@ class MonteCarloSummary(BaseModel):
 
 class RiskSimulationResponse(BaseModel):
     ticker: str
+    short_name: str
+    company_name: str
+    category: str
+    is_benchmark: bool
     period: str
     investment_amount: float
+    data_as_of: str
+    generated_at: str
     var_metrics: VaRMetrics
     monte_carlo: MonteCarloSummary
+    insights: List[InsightItem]
     disclaimer: str

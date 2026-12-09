@@ -9,7 +9,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
 from app.core.limiter import limiter
-from app.routers import profiler, risk
+from app.routers import banks, market, profiler, risk
 
 logger = logging.getLogger("quantstat")
 
@@ -58,6 +58,8 @@ else:
     )
 
 # ── Routers ─────────────────────────────────────────────────────────────────
+app.include_router(banks.router)
+app.include_router(market.router)
 app.include_router(profiler.router)
 app.include_router(risk.router)
 

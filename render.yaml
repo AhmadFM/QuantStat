@@ -27,7 +27,7 @@ services:
         value: production
 
       - key: APP_NAME
-        value: QuantStat API
+        value: QuantStat Bank API
 
       # Auto-generate random secret — SALIN nilai ini ke GitHub Secret "API_KEY"
       - key: API_SECRET_KEY
@@ -39,8 +39,17 @@ services:
       - key: ALLOWED_ORIGINS
         value: ""
 
+      - key: RISK_FREE_RATE
+        value: "0.06"
+
       - key: CACHE_TTL_SECONDS
-        value: "900"
+        value: "300"
+
+      - key: QUOTE_CACHE_TTL_SECONDS
+        value: "60"
+
+      - key: OVERVIEW_CACHE_TTL_SECONDS
+        value: "300"
 
       - key: MAX_MONTE_CARLO_ITERATIONS
         value: "2000"

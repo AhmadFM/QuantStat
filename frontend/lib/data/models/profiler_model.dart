@@ -1,3 +1,5 @@
+import 'insight_model.dart';
+
 class DescriptiveMetrics {
   final double meanDailyReturn;
   final double annualizedReturn;
@@ -127,35 +129,58 @@ class QQPoint {
 
 class ProfilerResponse {
   final String ticker;
+  final String shortName;
+  final String companyName;
+  final String category;
+  final bool isBenchmark;
   final String period;
   final int totalObservations;
   final double lastClose;
+  final double riskFreeRate;
+  final String dataAsOf;
+  final String generatedAt;
   final DescriptiveMetrics metrics;
   final NormalityTestResult normalityTest;
   final List<HistogramBin> histogram;
   final List<PricePoint> priceHistory;
   final List<QQPoint> qqPlot;
+  final List<InsightItem> insights;
   final String disclaimer;
 
   ProfilerResponse({
     required this.ticker,
+    required this.shortName,
+    required this.companyName,
+    required this.category,
+    required this.isBenchmark,
     required this.period,
     required this.totalObservations,
     required this.lastClose,
+    required this.riskFreeRate,
+    required this.dataAsOf,
+    required this.generatedAt,
     required this.metrics,
     required this.normalityTest,
     required this.histogram,
     required this.priceHistory,
     required this.qqPlot,
+    required this.insights,
     required this.disclaimer,
   });
 
   factory ProfilerResponse.fromJson(Map<String, dynamic> json) {
     return ProfilerResponse(
       ticker: json['ticker'] as String,
+      shortName: (json['short_name'] as String?) ?? (json['ticker'] as String),
+      companyName: (json['company_name'] as String?) ?? (json['ticker'] as String),
+      category: (json['category'] as String?) ?? 'Saham Bank BEI',
+      isBenchmark: (json['is_benchmark'] as bool?) ?? false,
       period: json['period'] as String,
       totalObservations: (json['total_observations'] as num).toInt(),
       lastClose: (json['last_close'] as num).toDouble(),
+      riskFreeRate: (json['risk_free_rate'] as num?)?.toDouble() ?? 0.06,
+      dataAsOf: (json['data_as_of'] as String?) ?? '-',
+      generatedAt: (json['generated_at'] as String?) ?? '-',
       metrics: DescriptiveMetrics.fromJson(json['metrics']),
       normalityTest: NormalityTestResult.fromJson(json['normality_test']),
       histogram: (json['histogram'] as List)
@@ -166,6 +191,9 @@ class ProfilerResponse {
           .toList(),
       qqPlot: (json['qq_plot'] as List)
           .map((e) => QQPoint.fromJson(e))
+          .toList(),
+      insights: ((json['insights'] as List?) ?? const [])
+          .map((e) => InsightItem.fromJson(e))
           .toList(),
       disclaimer: json['disclaimer'] as String,
     );

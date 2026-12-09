@@ -1,21 +1,27 @@
+from typing import Optional
+
 import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.core.banks import get_asset_info
 from app.core.config import settings
 from app.schemas.risk import (
-    RiskSimulationRequest,
-    VaRMetrics,
-    PercentileBand,
     MonteCarloSummary,
+    PercentileBand,
+    RiskSimulationRequest,
     RiskSimulationResponse,
+    VaRMetrics,
 )
+from app.services.interpretation import generate_risk_insights
+from app.services.market_data import format_wib, now_wib
 
 
 def calculate_risk_and_monte_carlo(
     clean_ticker: str,
     df: pd.DataFrame,
     req: RiskSimulationRequest,
+    seed: Optional[int] = None,
 ) -> RiskSimulationResponse:
     returns = df["Return"].to_numpy(dtype=float)
     last_close = float(df["Close"].iloc[-1])
@@ -53,18 +59,15 @@ def calculate_risk_and_monte_carlo(
     )
 
     # 2. Simulasi Monte Carlo (Geometric Brownian Motion)
-    # Menggunakan log return untuk akurasi GBM
     log_returns = np.log(1 + returns)
     mu = float(np.mean(log_returns))
     sigma = float(np.std(log_returns, ddof=1))
     drift = mu - 0.5 * (sigma ** 2)
 
-    # Matriks random normal: shape (days_ahead, safe_iterations)
-    rng = np.random.default_rng()
+    rng = np.random.default_rng(seed)
     shocks = rng.normal(loc=0.0, scale=1.0, size=(req.days_ahead, safe_iterations))
     daily_growth = np.exp(drift + sigma * shocks)
 
-    # Bangun jalur harga mulai dari hari ke-0 (last_close)
     price_paths = np.zeros((req.days_ahead + 1, safe_iterations))
     price_paths[0] = last_close
     price_paths[1:] = last_close * np.cumprod(daily_growth, axis=0)
@@ -72,7 +75,6 @@ def calculate_risk_and_monte_carlo(
     final_prices = price_paths[-1]
     prob_profit = float(np.mean(final_prices > last_close))
 
-    # Hitung pita persentil (P5, P50, P95) per hari untuk grafik Flutter
     p5_series = np.percentile(price_paths, 5, axis=1)
     p50_series = np.percentile(price_paths, 50, axis=1)
     p95_series = np.percentile(price_paths, 95, axis=1)
@@ -99,11 +101,31 @@ def calculate_risk_and_monte_carlo(
         percentile_bands=percentile_bands,
     )
 
-    return RiskSimulationResponse(
-        ticker=clean_ticker,
-        period=req.period,
+    asset = get_asset_info(clean_ticker)
+    short_name = asset.short_name if asset else clean_ticker
+    company_name = asset.company_name if asset else clean_ticker
+    category = asset.category if asset else "Saham Bank BEI"
+    is_benchmark = asset.is_benchmark if asset else False
+
+    insights = generate_risk_insights(
+        short_name=short_name,
         investment_amount=req.investment_amount,
         var_metrics=var_metrics,
         monte_carlo=monte_carlo,
+    )
+
+    return RiskSimulationResponse(
+        ticker=clean_ticker,
+        short_name=short_name,
+        company_name=company_name,
+        category=category,
+        is_benchmark=is_benchmark,
+        period=req.period,
+        investment_amount=req.investment_amount,
+        data_as_of=df.index[-1].strftime("%Y-%m-%d"),
+        generated_at=format_wib(now_wib()),
+        var_metrics=var_metrics,
+        monte_carlo=monte_carlo,
+        insights=insights,
         disclaimer="Simulasi Monte Carlo dan VaR adalah estimasi probabilistik berbasis data historis, bukan jaminan kinerja masa depan.",
     )

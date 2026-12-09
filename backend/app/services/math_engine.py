@@ -2,29 +2,33 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.core.banks import get_asset_info
+from app.core.config import settings
 from app.schemas.profiler import (
     DescriptiveMetrics,
-    NormalityTestResult,
     HistogramBin,
+    NormalityTestResult,
     PricePoint,
-    QQPoint,
     ProfilerResponse,
+    QQPoint,
 )
+from app.services.interpretation import generate_profiler_insights
+from app.services.market_data import format_wib, now_wib
 
 TRADING_DAYS_PER_YEAR = 252
-DEFAULT_RISK_FREE_RATE = 0.06  # Asumsi 6% (misal BI Rate / obligasi negara)
 
 
 def calculate_profiler(ticker: str, period: str, df: pd.DataFrame) -> ProfilerResponse:
     returns = df["Return"].to_numpy(dtype=float)
     n = len(returns)
+    rf = settings.RISK_FREE_RATE
 
     # 1. Statistika Deskriptif
     mean_daily = float(np.mean(returns))
     std_daily = float(np.std(returns, ddof=1))
     ann_return = mean_daily * TRADING_DAYS_PER_YEAR
     ann_vol = std_daily * np.sqrt(TRADING_DAYS_PER_YEAR)
-    sharpe = (ann_return - DEFAULT_RISK_FREE_RATE) / ann_vol if ann_vol > 0 else 0.0
+    sharpe = (ann_return - rf) / ann_vol if ann_vol > 0 else 0.0
 
     q1, median, q3 = np.percentile(returns, [25, 50, 75])
 
@@ -53,9 +57,9 @@ def calculate_profiler(ticker: str, period: str, df: pd.DataFrame) -> ProfilerRe
 
     is_normal = bool(p_val >= 0.05)
     interpretation = (
-        "Data return harian cenderung berdistribusi normal (p >= 0.05)."
+        "Data return harian cenderung berdistribusi normal (p >= 0,05)."
         if is_normal
-        else "Data return harian TIDAK berdistribusi normal (p < 0.05); waspadai risiko ekor ekstrem (fat-tail)."
+        else "Data return harian TIDAK berdistribusi normal (p < 0,05); waspadai risiko ekor ekstrem (fat-tail)."
     )
 
     normality = NormalityTestResult(
@@ -66,13 +70,12 @@ def calculate_profiler(ticker: str, period: str, df: pd.DataFrame) -> ProfilerRe
         interpretation=interpretation,
     )
 
-    # 3. Data Histogram & Kurva Distribusi Normal (untuk grafik Flutter)
+    # 3. Data Histogram & Kurva Distribusi Normal
     counts, bin_edges = np.histogram(returns, bins=20)
     bin_width = bin_edges[1] - bin_edges[0]
     histogram_data = []
     for i in range(len(counts)):
         center = float((bin_edges[i] + bin_edges[i + 1]) / 2)
-        # Skala PDF agar sebanding dengan frekuensi histogram
         pdf_val = float(stats.norm.pdf(center, mean_daily, std_daily) * n * bin_width) if std_daily > 0 else 0.0
         histogram_data.append(
             HistogramBin(
@@ -102,16 +105,39 @@ def calculate_profiler(ticker: str, period: str, df: pd.DataFrame) -> ProfilerRe
     ]
 
     last_close = round(float(df["Close"].iloc[-1]), 2)
+    data_as_of = df.index[-1].strftime("%Y-%m-%d")
+    generated_at = format_wib(now_wib())
+
+    asset = get_asset_info(ticker)
+    short_name = asset.short_name if asset else ticker
+    company_name = asset.company_name if asset else ticker
+    category = asset.category if asset else "Saham Bank BEI"
+    is_benchmark = asset.is_benchmark if asset else False
+
+    insights = generate_profiler_insights(
+        short_name=short_name,
+        metrics=metrics,
+        normality=normality,
+        risk_free_rate=rf,
+    )
 
     return ProfilerResponse(
         ticker=ticker,
+        short_name=short_name,
+        company_name=company_name,
+        category=category,
+        is_benchmark=is_benchmark,
         period=period,
         total_observations=n,
         last_close=last_close,
+        risk_free_rate=rf,
+        data_as_of=data_as_of,
+        generated_at=generated_at,
         metrics=metrics,
         normality_test=normality,
         histogram=histogram_data,
         price_history=price_history,
         qq_plot=qq_plot,
-        disclaimer="Analisis ini bersifat edukatif dan statistik historis, bukan rekomendasi investasi.",
+        insights=insights,
+        disclaimer="Analisis ini bersifat edukatif dan statistik historis perbankan Indonesia, bukan rekomendasi investasi.",
     )

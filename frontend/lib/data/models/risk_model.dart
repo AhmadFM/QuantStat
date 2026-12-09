@@ -1,3 +1,5 @@
+import 'insight_model.dart';
+
 class VaRMetrics {
   final double confidenceLevel;
   final double historicalVarPct;
@@ -45,7 +47,7 @@ class PercentileBand {
 
   factory PercentileBand.fromJson(Map<String, dynamic> json) {
     return PercentileBand(
-      day: json['day'] as int,
+      day: (json['day'] as num).toInt(),
       p5: (json['p5'] as num).toDouble(),
       p50: (json['p50'] as num).toDouble(),
       p95: (json['p95'] as num).toDouble(),
@@ -79,8 +81,8 @@ class MonteCarloSummary {
   factory MonteCarloSummary.fromJson(Map<String, dynamic> json) {
     return MonteCarloSummary(
       lastClose: (json['last_close'] as num).toDouble(),
-      daysAhead: json['days_ahead'] as int,
-      iterations: json['iterations'] as int,
+      daysAhead: (json['days_ahead'] as num).toInt(),
+      iterations: (json['iterations'] as num).toInt(),
       expectedFinalPrice: (json['expected_final_price'] as num).toDouble(),
       medianFinalPrice: (json['median_final_price'] as num).toDouble(),
       worstCaseP5: (json['worst_case_p5'] as num).toDouble(),
@@ -95,28 +97,51 @@ class MonteCarloSummary {
 
 class RiskSimulationResponse {
   final String ticker;
+  final String shortName;
+  final String companyName;
+  final String category;
+  final bool isBenchmark;
   final String period;
   final double investmentAmount;
+  final String dataAsOf;
+  final String generatedAt;
   final VaRMetrics varMetrics;
   final MonteCarloSummary monteCarlo;
+  final List<InsightItem> insights;
   final String disclaimer;
 
   RiskSimulationResponse({
     required this.ticker,
+    required this.shortName,
+    required this.companyName,
+    required this.category,
+    required this.isBenchmark,
     required this.period,
     required this.investmentAmount,
+    required this.dataAsOf,
+    required this.generatedAt,
     required this.varMetrics,
     required this.monteCarlo,
+    required this.insights,
     required this.disclaimer,
   });
 
   factory RiskSimulationResponse.fromJson(Map<String, dynamic> json) {
     return RiskSimulationResponse(
       ticker: json['ticker'] as String,
+      shortName: (json['short_name'] as String?) ?? (json['ticker'] as String),
+      companyName: (json['company_name'] as String?) ?? (json['ticker'] as String),
+      category: (json['category'] as String?) ?? 'Saham Bank BEI',
+      isBenchmark: (json['is_benchmark'] as bool?) ?? false,
       period: json['period'] as String,
       investmentAmount: (json['investment_amount'] as num).toDouble(),
+      dataAsOf: (json['data_as_of'] as String?) ?? '-',
+      generatedAt: (json['generated_at'] as String?) ?? '-',
       varMetrics: VaRMetrics.fromJson(json['var_metrics']),
       monteCarlo: MonteCarloSummary.fromJson(json['monte_carlo']),
+      insights: ((json['insights'] as List?) ?? const [])
+          .map((e) => InsightItem.fromJson(e))
+          .toList(),
       disclaimer: json['disclaimer'] as String,
     );
   }

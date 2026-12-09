@@ -1,11 +1,11 @@
 {
-    "name": "quantstat_app",
-    "short_name": "quantstat_app",
+    "name": "QuantStat Bank",
+    "short_name": "QuantStat Bank",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Analisis Risiko & Statistika Saham Perbankan Indonesia (Near-Realtime).",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

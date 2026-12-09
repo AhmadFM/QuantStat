@@ -1,14 +1,27 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../data/models/profiler_model.dart';
+import '../../data/models/quote_model.dart';
+import 'insight_card.dart';
+import 'live_quote_card.dart';
 
 class ProfilerView extends StatelessWidget {
   final ProfilerResponse data;
+  final LiveQuoteResponse? liveQuote;
+  final bool quoteLoading;
+  final VoidCallback? onRefreshQuote;
 
-  const ProfilerView({super.key, required this.data});
+  const ProfilerView({
+    super.key,
+    required this.data,
+    this.liveQuote,
+    this.quoteLoading = false,
+    this.onRefreshQuote,
+  });
 
   String _pct(double val) => '${(val * 100).toStringAsFixed(2)}%';
 
@@ -17,35 +30,62 @@ class ProfilerView extends StatelessWidget {
     final m = data.metrics;
     final norm = data.normalityTest;
     final numberFmt = NumberFormat('#,##0.00', 'id_ID');
+    final prefix = data.isBenchmark ? '' : 'Rp ';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Kartu Harga Near-Realtime (jika tersedia / sedang dimuat)
+        if (onRefreshQuote != null) ...[
+          LiveQuoteCard(
+            quote: liveQuote,
+            loading: quoteLoading,
+            onRefresh: onRefreshQuote!,
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // Header Ringkasan Aset
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      data.ticker,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    Text('Periode: ${data.period} • ${data.totalObservations} hari bursa'),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data.shortName,
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      Text(
+                        '${data.companyName} • ${data.ticker}',
+                        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${data.category} • Periode ${data.period} (${data.totalObservations} hari bursa)',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        'Data historis s.d. ${data.dataAsOf} • Diperbarui ${data.generatedAt}',
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('Harga Penutupan Terakhir', style: TextStyle(fontSize: 12)),
+                    const Text('Penutupan Terakhir', style: TextStyle(fontSize: 11.5)),
                     Text(
-                      numberFmt.format(data.lastClose),
+                      '$prefix${numberFmt.format(data.lastClose)}',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).colorScheme.primary,
@@ -68,12 +108,18 @@ class ProfilerView extends StatelessWidget {
             _MetricCard(title: 'Annualized Return', value: _pct(m.annualizedReturn)),
             _MetricCard(title: 'Volatilitas Harian', value: _pct(m.dailyVolatility)),
             _MetricCard(title: 'Annualized Volatility', value: _pct(m.annualizedVolatility)),
-            _MetricCard(title: 'Sharpe Ratio', value: m.sharpeRatio.toStringAsFixed(4)),
+            _MetricCard(
+              title: 'Sharpe Ratio (BI-Rate ${(data.riskFreeRate * 100).toStringAsFixed(2)}%)',
+              value: m.sharpeRatio.toStringAsFixed(4),
+            ),
             _MetricCard(title: 'Skewness', value: m.skewness.toStringAsFixed(4)),
             _MetricCard(title: 'Excess Kurtosis', value: m.kurtosis.toStringAsFixed(4)),
             _MetricCard(title: 'Return Terburuk', value: _pct(m.minReturn)),
             _MetricCard(title: 'Return Terbaik', value: _pct(m.maxReturn)),
-            _MetricCard(title: 'Q1 / Median / Q3', value: '${_pct(m.q1Return)} / ${_pct(m.medianReturn)} / ${_pct(m.q3Return)}'),
+            _MetricCard(
+              title: 'Q1 / Median / Q3',
+              value: '${_pct(m.q1Return)} / ${_pct(m.medianReturn)} / ${_pct(m.q3Return)}',
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -108,6 +154,15 @@ class ProfilerView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+
+        // Kartu Interpretasi & Kesimpulan Otomatis
+        if (data.insights.isNotEmpty) ...[
+          InsightCard(
+            headerTitle: 'Interpretasi & Kesimpulan Statistik',
+            insights: data.insights,
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // Grafik 1: Riwayat Harga Historis
         if (data.priceHistory.isNotEmpty) ...[
@@ -433,7 +488,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 195,
+      width: 205,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(14),

@@ -7,12 +7,15 @@ logger = logging.getLogger("quantstat.config")
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "QuantStat API"
+    APP_NAME: str = "QuantStat Bank API"
     APP_ENV: str = "development"
     API_SECRET_KEY: str = "dev-insecure-key-change-me"  # nosec B105
     # Comma-separated list of allowed CORS origins; empty = no browser-origin allowed
     ALLOWED_ORIGINS: str = ""
-    CACHE_TTL_SECONDS: int = 900         # 15 menit
+    CACHE_TTL_SECONDS: int = 300           # 5 menit untuk data historis
+    QUOTE_CACHE_TTL_SECONDS: int = 60      # 60 detik untuk harga near-realtime
+    OVERVIEW_CACHE_TTL_SECONDS: int = 300  # 5 menit untuk ringkasan sektor (batch)
+    RISK_FREE_RATE: float = 0.06           # BI-Rate acuan standar (6,00%)
     MAX_MONTE_CARLO_ITERATIONS: int = 2000
 
     model_config = SettingsConfigDict(
