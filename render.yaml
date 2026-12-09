@@ -33,11 +33,10 @@ services:
       - key: API_SECRET_KEY
         generateValue: true
 
-      # Isi dengan URL GitHub Pages setelah deploy web pertama, misal:
-      # https://username.github.io
-      # Kosongkan jika hanya melayani APK Android (tidak perlu CORS).
+      # Isi di Render Dashboard dengan origin GitHub Pages (mis. https://ahmadfm.github.io).
+      # sync: false memastikan nilai yang sudah diisi di Dashboard TIDAK tertimpa kosong saat push render.yaml.
       - key: ALLOWED_ORIGINS
-        value: ""
+        sync: false
 
       - key: RISK_FREE_RATE
         value: "0.06"

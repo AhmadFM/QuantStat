@@ -22,11 +22,11 @@ class ApiConstants {
 
   /// Root URL server (tanpa /api/v1) untuk probe /health saat warmup di CoverScreen.
   static String get healthUrl {
-    final url = baseUrl;
-    if (url.endsWith('/api/v1')) {
-      return '${url.substring(0, url.length - 7)}/health';
+    final cleaned = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    if (cleaned.endsWith('/api/v1')) {
+      return '${cleaned.substring(0, cleaned.length - 7)}/health';
     }
-    return '$url/health';
+    return '$cleaned/health';
   }
 
   static String get apiKey => _envApiKey;
